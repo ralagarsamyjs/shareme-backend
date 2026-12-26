@@ -9,20 +9,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import get_settings
-from app.api.routes.logs import router as logs_router
-from app.api.routes.minidump import router as minidump_router
-from app.api.routes.jira import router as jira_router
-from app.api.routes.dashboard import router as dashboard_router
-from app.api.routes.jenkins import router as jenkins_router
-from app.api.routes.rdkportal import router as rdkportal_router
-from app.api.routes.aiassistant import router as ai_incident_router
-from app.api.routes.incident import router as incident_router
 from app.api.routes.health import router as health_router
 from app.api.routes.user import router as user_router
-from app.api.routes.github import router as github_router
-from app.api.routes.flowcontext import router as flowcontext_router
 from app.api.routes.version import router as version_router
-from app.api.routes.feedback import router as feedback_router
 
 import logging
 logger = logging.getLogger(__name__)
@@ -92,9 +81,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Core & Log Analyzer",
+    title="shareme-backend",
     version="0.1.0",
-    description="FastAPI service with separate modules for log and core dump analysis",
+    description="FastAPI service with shareme analysis",
     lifespan=lifespan
 )
 
@@ -133,40 +122,11 @@ async def requests_connection_error_handler(request: Request, exc: requests.exce
     )
 
 
-# Mount Dashboard feature routers
-app.include_router(dashboard_router, prefix="/api/dashboard")
-
 # Mount login router
 app.include_router(user_router, prefix="/api/user")
 
 # Mount Health Check router
 app.include_router(health_router, prefix="/api/health")
 
-# Mount logs downloader router
-app.include_router(logs_router, prefix="/api/logs")
-# Mount minidump downloader router
-app.include_router(minidump_router, prefix="/api/minidump")
-# Mount jiraportal downloader router
-app.include_router(jira_router, prefix="/api/jira")
-# Mount jenkins downloader router
-app.include_router(jenkins_router, prefix="/api/jenkins")
-# Mount rdkportal downloader router
-app.include_router(rdkportal_router, prefix="/api/rdkportal")
-# Mount copilot Incident Analysis router
-app.include_router(ai_incident_router, prefix="/api/aiassistant")
-
-# Mount incident Analysis router
-app.include_router(incident_router, prefix="/api/incident")
-
-# Mount github downloader router
-app.include_router(github_router, prefix="/api/github")
-
-# Mount flowcontext downloader router
-app.include_router(flowcontext_router, prefix="/api/flowcontext")
-
 # Mount version router
 app.include_router(version_router, prefix="/api/version")
-
-
-#Mount Feedback router
-app.include_router(feedback_router, prefix="/api/feedback")
