@@ -108,9 +108,18 @@ If you want to run without Docker:
 
 ### Prerequisites
 
-- Python 3.12.8 (or [pyenv](https://github.com/pyenv/pyenv) to manage it)
+- Python 3.12.8
+- [uv](https://docs.astral.sh/uv/) 0.14.0 or newer
 - Debian/Ubuntu host (for automatic Redis installation via `run_worker.sh`)
 - `sudo` access (required to install systemd services and configure Redis)
+
+### Create and synchronize the environment
+
+```bash
+uv sync --locked --python 3.12.8
+```
+
+This creates `.venv` and installs dependencies from `pyproject.toml` using `uv.lock`.
 
 ### Environment files
 
@@ -127,10 +136,16 @@ Rootfs extraction uses `TemporaryDirectory`, so this workspace is removed automa
 
 ### Start the API
 
-`run_app.sh` automatically creates and activates a `.venv` (via `setup.sh`), installs dependencies from `requirements.txt`, loads `.env-backend`, and starts the uvicorn server using `$app_backend_host_ip` and `$app_backend_host_port`:
+`run_app.sh` calls `setup.sh`, synchronizes the uv environment, loads `.env-backend`, and starts the uvicorn server:
 
 ```bash
 ./run_app.sh
+```
+
+For direct uv execution:
+
+```bash
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 ### Install and start the Celery workers
@@ -175,42 +190,38 @@ To reset incident data during development, simply delete the configured base dir
 
 Log Analysis
 
-
 Core Dump Analysis
-
-
 
 ##########################################################################
 
-
 # RDK stack Portal
+
 ```
-US: https://rdkstacktrace.stb.r53.xcal.tv/	
+US: https://rdkstacktrace.stb.r53.xcal.tv/
 Sky: https://rdkstacktrace.r53.xcal.sky
 Foxtel: https://rdkstacktrace.foxtel.r53.xcal.tv/
 ```
 
-# RDK Jenkin portal 
+# RDK Jenkin portal
+
 ```
-RDK-V : 
+RDK-V :
 RDK-E : https://rdkjenkins-e.stb.r53.xcal.tv/jenkins/
 ```
 
 # RDK Log Analysis Portal
+
 ```
-US: https://rdkanalyticsportal.stb.r53.xcal.tv/home/#/logs	
+US: https://rdkanalyticsportal.stb.r53.xcal.tv/home/#/logs
 Sky: https://rdkanalyticsportal.r53.xcal.sky/#/logs
 Foxtel: https://rdkanalyticsportal.foxtel.r53.xcal.tv/#/logs/file
 ```
 
 # RDK Jira portal
 
-
 # RDK github repo
 
-
-
-# github copilot installation 
+# github copilot installation
 
 To upgrade GitHub CLI and Copilot CLI extension:
 
@@ -218,7 +229,7 @@ Upgrade GitHub CLI:
 
 Download the latest .deb from: https://github.com/cli/cli/releases/tag/v2.86.0
 Run:
-sudo dpkg -i gh_*_linux_amd64.deb
+sudo dpkg -i gh\_\*\_linux_amd64.deb
 Upgrade Copilot CLI extension:
 
 Run:
@@ -229,4 +240,5 @@ gh --version
 gh copilot --version
 
 # application version
+
 v1.0.28

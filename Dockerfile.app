@@ -3,6 +3,8 @@ FROM python:3.12.8
 # Injected by BuildKit: "amd64" or "arm64"
 ARG TARGETARCH
 
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
+
 # Install system dependencies:
 #   - gdb/binutils: core/minidump analysis (also provides a container-native addr2line)
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -10,15 +12,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
-RUN python -m venv /app/.venv && \
-    /app/.venv/bin/python -m ensurepip --upgrade && \
-    /app/.venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    for i in 1 2 3 4 5; do \
-        /app/.venv/bin/pip install --retries 10 --timeout 300 -r requirements.txt && break || \
-        echo "Attempt $i failed, retrying in 10s..." && sleep 10; \
-    done && \
-    touch /app/.venv/.requirements-installed
+COPY pyproject.toml uv.lock ./
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+RUN uv sync --locked --no-dev && touch /app/.venv/.requirements-installed
 
 COPY app ./app
 COPY tools ./tools

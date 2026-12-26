@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Create (if needed) and activate a .venv alongside this script.
+# Sync the uv environment, activate it, and start the API.
 
 . ./setup.sh
 
@@ -8,6 +8,4 @@
 
 echo "Now run the uvicorn app"
 
-# Now run the uvicorn app
-# Allow HOST and PORT to be set via environment variables, with defaults
-uvicorn app.main:app --host "$app_backend_host_ip" --port "$app_backend_host_port" --reload
+uv run uvicorn app.main:app --host "$app_backend_host_ip" --port "$app_backend_host_port" --reload

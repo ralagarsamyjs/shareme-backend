@@ -43,7 +43,6 @@ from typing import Any, Generator, Optional
 import pandas as pd
 
 from app.datastore.users.database_interface import DBProxyInterface
-from app.utils.incident_paths import sanitize_owner_identifier
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +161,7 @@ class SQLiteDatabase(DBProxyInterface):
 
     def get_target_user(self, identifier: str) -> pd.DataFrame:
         """Return a single-row DataFrame for a sanitized identifier, or an empty DataFrame."""
-        sanitized_identifier = sanitize_owner_identifier(identifier)
+        sanitized_identifier = identifier.strip().lower()
         with self._read() as conn:
             cur = conn.execute(
                 "SELECT identifier, hashed_password, role, settings FROM users WHERE identifier = ? COLLATE NOCASE LIMIT 1;",

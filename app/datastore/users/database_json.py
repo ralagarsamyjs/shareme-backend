@@ -34,7 +34,6 @@ from typing import Any, Optional, cast
 import pandas as pd
 
 from app.datastore.users.database_interface import DBProxyInterface
-from app.utils.incident_paths import sanitize_owner_identifier
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +129,7 @@ class JSONDatabase(DBProxyInterface):
 
     def get_target_user(self, identifier: str,) -> pd.DataFrame:
         """Return a single-row DataFrame for a sanitized identifier, or an empty DataFrame."""
-        mask = self._df["identifier"].apply(sanitize_owner_identifier).eq(identifier.strip().lower())
+        mask = self._df["identifier"].apply(lambda x: x.strip().lower()).eq(identifier.strip().lower())
         return self._df.loc[mask].reset_index(drop=True)
     
     def add_user(self, identifier: str, hashed_password: str,role: str, onpremisessamaccountname: str = None) -> None:
