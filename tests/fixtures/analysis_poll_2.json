@@ -1,0 +1,17 @@
+{
+  "task_id": "a-123",
+  "jira_id": "RDKTV-123",
+  "status": "running",
+  "steps": [
+    { "name": "connect_jira", "state": "done" },
+    { "name": "fetch_ticket", "state": "done" },
+    { "name": "detect_crash", "state": "done", "message": "logs.zip and minidump attached", "artifact_id": "logs_RDKTV-123.zip" },
+    { "name": "check_minidump", "state": "done", "message": "Crash identified from log patterns and minidump presence" },
+    { "name": "resolve_symbols", "state": "running", "message": "Resolving symbols for minidump..." }
+  ],
+  "artifacts": [
+    { "id": "logs_RDKTV-123.zip", "type": "events_json", "download_url": "http://localhost:9998/analysis/a-123/artifacts/logs_RDKTV-123.zip" },
+    { "id": "minidump_RDKTV-123.dmp", "type": "minidump", "download_url": "http://localhost:9998/analysis/a-123/artifacts/minidump_RDKTV-123.dmp" }
+  ],
+  "summary": { "ticket": { "jira_id": "RDKTV-123" } }
+}

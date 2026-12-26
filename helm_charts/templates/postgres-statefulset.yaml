@@ -1,0 +1,103 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Values.labels.app }}-postgres
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: {{ .Values.labels.app }}-postgres
+    app.kubernetes.io/name: {{ .Values.labels.appKubernetesIOName }}-postgres
+    app.kubernetes.io/instance: {{ .Values.labels.appKubernetesIOInstance }}-postgres
+    {{- range $key, $value := .Values.awsTags }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+spec:
+  # Postgres is not horizontally scalable with a single EFS-backed data dir — keep at 1.
+  replicas: 1
+  serviceName: {{ .Values.postgres.service.name | default "hosting-crash-postgres-service" }}
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: {{ .Values.labels.app }}-postgres
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.labels.app }}-postgres
+        app.kubernetes.io/name: {{ .Values.labels.appKubernetesIOName }}-postgres
+        app.kubernetes.io/instance: {{ .Values.labels.appKubernetesIOInstance }}-postgres
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- end }}
+      {{- if .Values.image.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.image.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      {{- if .Values.efs.enabled }}
+      volumes:
+        - name: efs-storage
+          persistentVolumeClaim:
+            claimName: {{ .Values.labels.app }}-efs-pvc
+      {{- end }}
+      containers:
+      - name: {{ .Values.postgres.container.name | default "hosting-crash-postgres-container" }}
+        image: {{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}
+        imagePullPolicy: {{ .Values.postgres.image.pullPolicy | default "IfNotPresent" }}
+        env:
+        - name: POSTGRES_DB
+          value: {{ .Values.postgres.database.name | quote }}
+        - name: POSTGRES_USER
+          value: {{ .Values.postgres.database.user | quote }}
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.labels.app }}-secret
+              key: POSTGRES_PASSWORD
+        ports:
+        - name: postgres
+          containerPort: {{ .Values.postgres.container.port | default 5432 }}
+          protocol: TCP
+        {{- if .Values.efs.enabled }}
+        volumeMounts:
+          # subPath isolates Postgres under its own directory on the shared EFS
+          # volume, keeping PGDATA clear of the other services' files.
+          - name: efs-storage
+            mountPath: /var/lib/postgresql/data
+            subPath: {{ .Values.postgres.persistence.subPath | default "postgres-data" }}
+        {{- end }}
+        {{- if .Values.postgres.livenessProbe.enabled }}
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          initialDelaySeconds: {{ .Values.postgres.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.postgres.livenessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.postgres.livenessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.postgres.livenessProbe.successThreshold }}
+          failureThreshold: {{ .Values.postgres.livenessProbe.failureThreshold }}
+        {{- end }}
+        {{- if .Values.postgres.readinessProbe.enabled }}
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+          initialDelaySeconds: {{ .Values.postgres.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.postgres.readinessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.postgres.readinessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.postgres.readinessProbe.successThreshold }}
+          failureThreshold: {{ .Values.postgres.readinessProbe.failureThreshold }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: {{ .Values.postgres.resources.requests.cpu | default "250m" | quote }}
+            memory: {{ .Values.postgres.resources.requests.memory | default "512Mi" | quote }}
+          limits:
+            cpu: {{ .Values.postgres.resources.limits.cpu | default "1000m" | quote }}
+            memory: {{ .Values.postgres.resources.limits.memory | default "2Gi" | quote }}
+{{- end }}

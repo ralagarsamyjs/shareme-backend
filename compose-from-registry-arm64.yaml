@@ -1,0 +1,186 @@
+## ---------------------------------------------------------------------------
+## ClearTicket — Full Stack Compose (ARM64 / Registry Pull)
+## Registry: hub.comcast.net/rdke-mw-tools
+## ---------------------------------------------------------------------------
+
+x-common: &common
+  restart: unless-stopped
+  networks:
+    - clearticket-net
+
+x-worker-env: &worker-env
+  CELERY_BROKER_URL: redis://clearticket-redis:6379/0
+  CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+  celery_backend_url: redis://clearticket-redis:6379/0
+
+services:
+  # ---------------------------------------------------------------------------
+  # Redis
+  # ---------------------------------------------------------------------------
+  clearticket-redis:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/clearticket-redis:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: clearticket-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  # ---------------------------------------------------------------------------
+  # Backend API (FastAPI)
+  # ---------------------------------------------------------------------------
+  clearticket-backend:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/clearticket-backend:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: clearticket-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      app_backend_host_ip: 0.0.0.0
+      app_backend_port: 8000
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  # ---------------------------------------------------------------------------
+  # Frontend UI (Streamlit)
+  # ---------------------------------------------------------------------------
+  clearticket-frontend:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/clearticket-frontend:${FRONTEND_VERSION:-1.0.51}-${TAG:-latest}
+    container_name: clearticket-frontend
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env-frontend
+      - .env-frontend.secret
+    environment:
+      - backend_base_url=http://clearticket-backend:8000
+      - app_frontend_host_ip=0.0.0.0
+      - app_frontend_host_port=8501
+    depends_on:
+      - clearticket-backend
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  # ---------------------------------------------------------------------------
+  # Celery Workers
+  # ---------------------------------------------------------------------------
+  celery-worker-analysis:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/celery-worker-analysis:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: celery-worker-analysis
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      CELERY_APP: app.workers.analysis_worker.celery_app
+      CELERY_QUEUES: analysis
+      CELERY_CONCURRENCY: "4"
+      CELERY_LOGFILE: /app/workerlogs/analysis.log
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  celery-worker-minidump:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/celery-worker-minidump:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: celery-worker-minidump
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      CELERY_APP: app.workers.minidump_worker.celery_app
+      CELERY_QUEUES: minidump
+      CELERY_CONCURRENCY: "1"
+      CELERY_LOGFILE: /app/workerlogs/minidump.log
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  celery-worker-rootfs:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/celery-worker-rootfs:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: celery-worker-rootfs
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      CELERY_APP: app.workers.rootfs_worker.celery_app
+      CELERY_QUEUES: rootfs
+      CELERY_CONCURRENCY: "2"
+      CELERY_LOGFILE: /app/workerlogs/rootfs.log
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  celery-worker-jenkins:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/celery-worker-jenkins:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: celery-worker-jenkins
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      CELERY_APP: app.workers.jenkins_worker.celery_app
+      CELERY_QUEUES: jenkins
+      CELERY_CONCURRENCY: "2"
+      CELERY_LOGFILE: /app/workerlogs/jenkins.log
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+  celery-worker-events:
+    <<: *common
+    image: ${REGISTRY:-hub.comcast.net/rdke-mw-tools}/celery-worker-events:${VERSION:-1.0.31}-${TAG:-latest}
+    container_name: celery-worker-events
+    env_file:
+      - .env-backend
+      - .env-backend.secret
+    environment:
+      <<: *worker-env
+      CELERY_APP: app.workers.events_worker.celery_app
+      CELERY_QUEUES: events
+      CELERY_CONCURRENCY: "2"
+      CELERY_LOGFILE: /app/workerlogs/events.log
+    depends_on:
+      - clearticket-redis
+    volumes:
+      - type: bind
+        source: ${host_data_dir:?Set host_data_dir to an absolute host path}
+        target: /data
+
+# ---------------------------------------------------------------------------
+# Volumes & Networks
+# ---------------------------------------------------------------------------
+volumes:
+  redis-data:
+
+networks:
+  clearticket-net:
+    driver: bridge

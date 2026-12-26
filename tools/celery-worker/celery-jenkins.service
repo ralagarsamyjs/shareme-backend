@@ -1,0 +1,37 @@
+[Unit]
+Description=Celery Rootfs Manifest Download Tasks Worker
+# Ensures Redis starts before the worker tries to connect
+After=network.target redis-server.service
+
+[Service]
+Type=simple
+User=${SERVICE_USER}
+Group=${SERVICE_USER}
+# Project root — substituted by setup.sh at install time
+WorkingDirectory=${PROJECT_DIR}
+
+# Load application environment variables when present
+EnvironmentFile=-${PROJECT_DIR}/.env
+EnvironmentFile=-${PROJECT_DIR}/.env-backend
+EnvironmentFile=-${PROJECT_DIR}/.env-backend.secret
+
+# -A must point to the module.app_object (jenkins_manifest_worker.celery_app)
+# --logfile MUST use an absolute path
+ExecStart=${VENV_DIR}/bin/celery \
+    -A app.workers.jenkins_worker.celery_app \
+    worker \
+    -Q jenkins \
+    -n jenkins@%%h \
+    --concurrency=4 \
+    --prefetch-multiplier=1 \
+    --max-tasks-per-child=20 \
+    --heartbeat-interval=30 \
+    --loglevel=info \
+    --logfile=/data/workerlogs/jenkins.log
+
+# Recommended production settings
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+# Plaso TV Service related event formatters.
+---
+type: 'conditional'
+data_type: 'tvservice:log:entry'
+message:
+- 'Message: {message}'
+short_message:
+- '{level}'
+- '{message}'
+short_source: 'LOG'
+source: 'TV Service Log'

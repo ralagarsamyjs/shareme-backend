@@ -1,0 +1,29 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.postgres.service.name | default "hosting-crash-postgres-service" }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: {{ .Values.labels.app }}-postgres
+    app.kubernetes.io/name: {{ .Values.labels.appKubernetesIOName }}-postgres
+    app.kubernetes.io/instance: {{ .Values.labels.appKubernetesIOInstance }}-postgres
+    {{- range $key, $value := .Values.awsTags }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+  {{- if .Values.postgres.service.annotations }}
+  annotations:
+    {{- toYaml .Values.postgres.service.annotations | nindent 4 }}
+  {{- end }}
+spec:
+  # Headless: required as the StatefulSet's governing service (serviceName),
+  # and gives the pod a stable DNS record via the service name itself.
+  clusterIP: None
+  selector:
+    app: {{ .Values.labels.app }}-postgres
+  ports:
+  - name: postgres
+    port: {{ .Values.postgres.service.port | default 5432 }}
+    targetPort: {{ .Values.postgres.service.targetPort | default 5432 }}
+    protocol: TCP
+{{- end }}

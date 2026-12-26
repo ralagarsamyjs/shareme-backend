@@ -1,0 +1,80 @@
+{{- if .Values.redis.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.labels.app }}-redis
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: {{ .Values.labels.app }}-redis
+    app.kubernetes.io/name: {{ .Values.labels.appKubernetesIOName }}-redis
+    app.kubernetes.io/instance: {{ .Values.labels.appKubernetesIOInstance }}-redis
+    {{- range $key, $value := .Values.awsTags }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.redis.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app: {{ .Values.labels.app }}-redis
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.labels.app }}-redis
+        app.kubernetes.io/name: {{ .Values.labels.appKubernetesIOName }}-redis
+        app.kubernetes.io/instance: {{ .Values.labels.appKubernetesIOInstance }}-redis
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ .Values.serviceAccount.name }}
+      {{- end }}
+      {{- if .Values.image.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.image.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ .Values.redis.container.name | default "hosting-crash-redis-container" }}
+        image: {{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}
+        imagePullPolicy: {{ .Values.redis.image.pullPolicy | default "IfNotPresent" }}
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.labels.app }}-secret
+              key: REDIS_PASSWORD
+        ports:
+        - name: redis
+          containerPort: {{ .Values.redis.container.port | default 6379 }}
+          protocol: TCP
+        {{- if .Values.redis.livenessProbe.enabled }}
+        livenessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - redis-cli -a "$REDIS_PASSWORD" ping
+          initialDelaySeconds: {{ .Values.redis.livenessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.redis.livenessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.redis.livenessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.redis.livenessProbe.successThreshold }}
+          failureThreshold: {{ .Values.redis.livenessProbe.failureThreshold }}
+        {{- end }}
+        {{- if .Values.redis.readinessProbe.enabled }}
+        readinessProbe:
+          exec:
+            command:
+            - sh
+            - -c
+            - redis-cli -a "$REDIS_PASSWORD" ping
+          initialDelaySeconds: {{ .Values.redis.readinessProbe.initialDelaySeconds }}
+          periodSeconds: {{ .Values.redis.readinessProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.redis.readinessProbe.timeoutSeconds }}
+          successThreshold: {{ .Values.redis.readinessProbe.successThreshold }}
+          failureThreshold: {{ .Values.redis.readinessProbe.failureThreshold }}
+        {{- end }}
+        resources:
+          requests:
+            cpu: {{ .Values.redis.resources.requests.cpu | default "250m" | quote }}
+            memory: {{ .Values.redis.resources.requests.memory | default "512Mi" | quote }}
+          limits:
+            cpu: {{ .Values.redis.resources.limits.cpu | default "500m" | quote }}
+            memory: {{ .Values.redis.resources.limits.memory | default "2Gi" | quote }}
+{{- end }}

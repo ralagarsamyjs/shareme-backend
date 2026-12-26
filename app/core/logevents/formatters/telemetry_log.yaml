@@ -1,0 +1,11 @@
+# Plaso Telemetry related event formatters.
+---
+type: 'conditional'
+data_type: 'telemetry:log:entry'
+message:
+- 'Message: {message}'
+short_message:
+- '{level}'
+- '{message}'
+short_source: 'LOG'
+source: 'Telemetry Log'

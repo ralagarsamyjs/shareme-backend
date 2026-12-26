@@ -1,0 +1,10 @@
+FROM postgres:16-alpine
+
+ENV TZ=UTC
+ENV POSTGRES_DB=clearticket
+ENV POSTGRES_USER=clearticket
+
+EXPOSE 5432
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" || exit 1

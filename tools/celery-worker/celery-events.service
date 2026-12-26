@@ -1,0 +1,43 @@
+[Unit]
+Description=Celery logs events generator Tasks Worker
+# Ensures Redis starts before the worker tries to connect
+After=network.target redis-server.service
+
+[Service]
+Type=simple
+User=${SERVICE_USER}
+Group=${SERVICE_USER}
+# Project root — substituted by setup.sh at install time
+WorkingDirectory=${PROJECT_DIR}
+
+# Load application environment variables when present
+EnvironmentFile=-${PROJECT_DIR}/.env
+EnvironmentFile=-${PROJECT_DIR}/.env-backend
+EnvironmentFile=-${PROJECT_DIR}/.env-backend.secret
+# EnvironmentFile=-${PROJECT_DIR}/.venv/bin/log2timeline
+# EnvironmentFile=-${PROJECT_DIR}/.venv/bin/psort
+Environment="PATH=${PROJECT_DIR}/.venv/bin:/usr/local/bin:/usr/bin:/bin"
+
+# initialise plaso 
+ExecStartPre=${PROJECT_DIR}/setup.sh
+
+# -A must point to the module.app_object (events_worker.celery_app)
+# --logfile MUST use an absolute path
+ExecStart=${VENV_DIR}/bin/celery \
+    -A app.workers.events_worker.celery_app \
+    worker \
+    -Q events \
+    -n events@%%h \
+    --concurrency=4 \
+    --prefetch-multiplier=1 \
+    --max-tasks-per-child=20 \
+    --heartbeat-interval=30 \
+    --loglevel=info \
+    --logfile=/data/workerlogs/events.log
+
+# Recommended production settings
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

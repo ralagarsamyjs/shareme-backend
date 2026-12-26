@@ -1,0 +1,14 @@
+# 1. Use the official stable 0.5.3 release image as the foundation
+FROM chromadb/chroma:0.5.3
+
+# 2. Add an optional maintainer label
+LABEL maintainer="clearticket-team"
+
+# 3. Expose the standard FastAPI network port
+EXPOSE 8000
+
+
+# 4. Set required operational environment flags
+ENV IS_PERSISTENT=TRUE
+ENV ANONYMIZED_TELEMETRY=FALSE
+ENV CHROMA_SERVER_AUTH_PROVIDER=""

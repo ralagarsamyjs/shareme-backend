@@ -1,0 +1,11 @@
+# Plaso UI Manager related event formatters.
+---
+type: 'conditional'
+data_type: 'uimgr:log:entry'
+message:
+- 'Message: {message}'
+short_message:
+- '{level}'
+- '{message}'
+short_source: 'LOG'
+source: 'UI Manager Log'

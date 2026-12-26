@@ -1,0 +1,21 @@
+{{- if and .Values.efs.enabled .Release.IsInstall }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.labels.app }}-efs-pv
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    app: {{ .Values.labels.app }}
+spec:
+  capacity:
+    storage: {{ .Values.efs.storage }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: efs-sc
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: {{ .Values.efs.fileSystemId }}
+{{- end }}

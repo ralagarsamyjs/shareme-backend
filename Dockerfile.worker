@@ -1,0 +1,70 @@
+FROM python:3.12.8
+
+# Injected by BuildKit: "amd64" or "arm64"
+ARG TARGETARCH
+
+# Install system dependencies:
+#   - gdb/binutils: core/minidump analysis (also provides a container-native addr2line)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gdb binutils \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1000 appuser
+
+WORKDIR /app
+COPY requirements.txt .
+RUN python -m venv /app/.venv && \
+    /app/.venv/bin/python -m ensurepip --upgrade && \
+    /app/.venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    for i in 1 2 3 4 5; do \
+        /app/.venv/bin/pip install --retries 10 --timeout 300 -r requirements.txt && break || \
+        echo "Attempt $i failed, retrying in 10s..." && sleep 10; \
+    done && \
+    touch /app/.venv/.requirements-installed
+
+COPY app ./app
+COPY tools ./tools
+COPY tests ./tests
+
+# Ensure tools/breakpad-native/{arch}/bin/addr2line is the container-native binary.
+# Always overwrites — a manually copied binary from another machine (with a
+# different libbfd) can never end up baked into the worker image.
+RUN case "$TARGETARCH" in \
+        amd64) ARCH_DIR="x86_64"  ;; \
+        arm64) ARCH_DIR="aarch64" ;; \
+        *)     ARCH_DIR="$TARGETARCH" ;; \
+    esac && \
+    mkdir -p "/app/tools/breakpad-native/${ARCH_DIR}/bin" && \
+    cp /usr/bin/addr2line "/app/tools/breakpad-native/${ARCH_DIR}/bin/addr2line" && \
+    chmod +x "/app/tools/breakpad-native/${ARCH_DIR}/bin/addr2line"
+COPY setup.sh ./
+RUN chmod +x setup.sh && mkdir -p /app/workerlogs && chown -R appuser:appuser /app
+
+USER appuser
+
+ENV VIRTUAL_ENV=/app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
+ENV SKIP_REQUIREMENTS_INSTALL=1
+ENV SKIP_SYSTEM_PROVISIONING=1
+
+# Dependencies were already installed during the image build step above.
+# setup.sh is available for bare-metal/VM deployments only (not used in containers).
+# It is still executed here to finalize the runtime environment before worker startup.
+
+
+# Start the Celery worker directly (no systemd in containers).
+# The CELERY_APP env var selects which worker module to run.
+# Override CELERY_APP, CELERY_QUEUES, CELERY_CONCURRENCY per container/pod
+# to run different queue workers from the same image:
+#   analysis  -> app.workers.analysis_worker.celery_app  (-Q analysis, --concurrency=4)
+#   heavy     -> app.workers.minidump_worker.celery_app  (-Q heavy,    --concurrency=1)
+#   rootfs    -> app.workers.rootfs_worker.celery_app    (-Q rootfs,   --concurrency=2)
+#   jenkins   -> app.workers.jenkins_worker.celery_app   (-Q jenkins,  --concurrency=2)
+#   events    -> app.workers.events_worker.celery_app    (-Q events,   --concurrency=2)
+#   github    -> app.workers.github_worker.celery_app    (-Q github,   --concurrency=2)
+# ENV CELERY_APP=app.workers.minidump_worker.celery_app
+# ENV CELERY_QUEUES=heavy
+# ENV CELERY_CONCURRENCY=1
+# ENV CELERY_LOGFILE=/app/workerlogs/celery.log
+
+CMD ["bash", "-c", "bash ./setup.sh && exec celery -A \"$CELERY_APP\" worker -Q \"$CELERY_QUEUES\" -n \"${CELERY_QUEUES}@%h\" --concurrency=\"$CELERY_CONCURRENCY\" --loglevel=info --logfile=\"$CELERY_LOGFILE\""]

@@ -1,0 +1,413 @@
+name: Hosting-crash
+
+namespace: hostingcrash
+
+image:
+  repository: "hub.comcast.net/rdk-triage-tools/clearticket-backend-image"
+  tag: "latest"
+  pullPolicy: Always
+
+replicaCount: 1
+
+serviceAccount:
+  create: false
+  name: "hosting-crash-serviceaccount-backend"
+  automount: true
+  namespace: "hostingcrash"
+
+labels:
+  app: hosting-crash-backend
+  appKubernetesIOName: app-hosting-crash-backend
+  appKubernetesIOInstance: hosting-crash-backend-stage-release
+###
+
+awsTags:
+  ComcastIOPApplicationID: "109373"
+  ComcastApplicationName: "Hostingcrash"
+  ComcastApplicationEnvironment: "Dev"
+  Ticket: "rdkoi-3541"
+  BillingTeam: "Hostingcrash"
+
+service:
+  name: hosting-crash-backend-service
+  port: 80
+  targetPort: 8000
+  type: ClusterIP  
+  annotations: {}
+
+
+container:
+  name: hosting-crash-backend-container
+  port: 8000
+
+
+ingress:
+  enabled: true
+  className: "alb"
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip  
+    alb.ingress.kubernetes.io/ip-address-type: dualstack
+    alb.ingress.kubernetes.io/group.name: hostingcrash-shared-alb-v3
+    alb.ingress.kubernetes.io/tags: ComcastIOPApplicationID=109373,ComcastApplicationName=HostingCrash,ComcastApplicationEnvironment=Dev,Ticket=rdkoi-3541,BillingTeam=hostingcrash
+    alb.ingress.kubernetes.io/subnets: subnet-082966f9c660f69f3,subnet-048aa2bd1a36db852,subnet-0149a467407548535
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: '443'  
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-east-1:290406132957:certificate/3f908395-838b-4635-bc97-6e8ef34fa49b"  
+    alb.ingress.kubernetes.io/healthcheck-path: /api/health/services/status
+    alb.ingress.kubernetes.io/healthcheck-port: '8000'
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
+    alb.ingress.kubernetes.io/success-codes: 200,302,401,403,404
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: '30'
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: '10'
+    alb.ingress.kubernetes.io/healthy-threshold-count: '2' #test1
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: '3'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09
+  
+  hosts:
+    - host: clearticket-backend.rdkops.comcast.com
+      paths:
+        - path: /
+          pathType: Prefix
+ 
+
+httpRoute:
+  enabled: false
+
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+
+persistence:
+  enabled: false
+  storageClass: "gp3"
+  accessMode: ReadWriteOnce
+  size: 500Gi
+  mountPath: /data
+  annotations: {}
+
+
+efs:
+  enabled: true
+  fileSystemId: fs-0afbe19d9960a9aa9 
+  storage: 300Gi  
+  useExisting: true
+  mountPath: /data
+
+livenessProbe:
+  enabled: false
+  httpGet:
+    path: /healthz
+    port: 8000
+  initialDelaySeconds: 60
+  periodSeconds: 10
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 5
+
+readinessProbe:
+  enabled: false
+  httpGet:
+    path: /healthz
+    port: 8000
+  initialDelaySeconds: 60
+  periodSeconds: 10
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 3
+
+
+resources:
+  requests:
+    cpu: "200m"
+    memory: "1Gi"
+  limits:
+    cpu: "500m"
+    memory: "2Gi"
+
+
+
+redis:
+  enabled: true
+  replicaCount: 1
+  
+  image:
+    repository: "hub.comcast.net/rdk-triage-tools/clearticket-redis-image"
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  
+  container:
+    name: hosting-crash-redis-container
+    port: 6379
+  
+  service:
+    name: hosting-crash-redis-service
+    type: ClusterIP
+    port: 6379
+    targetPort: 6379
+    annotations: {}
+  
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 3
+  
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 3
+  
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "500m"
+      memory: "2Gi"
+
+
+postgres:
+  # Opt-in: disabled by default so existing releases (backend/redis/workers)
+  # are unaffected until this is explicitly enabled.
+  enabled: true
+
+  image:
+    repository: "hub.comcast.net/rdk-triage-tools/clearticket-postgres-image"
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  container:
+    name: hosting-crash-postgres-container
+    port: 5432
+
+  database:
+    name: clearticket
+    user: clearticket
+
+  service:
+    name: hosting-crash-postgres-service
+    type: ClusterIP
+    port: 5432
+    targetPort: 5432
+    annotations: {}
+
+  persistence:
+    # Subdirectory under the shared EFS volume (.Values.efs) used for PGDATA;
+    # keeps Postgres's data isolated from the backend's /data files.
+    subPath: postgres-data
+
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 3
+
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 3
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
+
+# Celery Worker Configuration
+celeryWorker:
+  # DISABLED: Default queue workers - using specialized queues instead
+  # default:
+  #   enabled: false
+  #   replicaCount: 1
+  #   concurrency: 2
+  #   logLevel: info
+  #   terminationGracePeriodSeconds: 120
+  #   
+  #   container:
+  #     name: celery-worker-default
+  #   
+  #   livenessProbe:
+  #     initialDelaySeconds: 30
+  #     periodSeconds: 60
+  #     timeoutSeconds: 10
+  #     failureThreshold: 3
+  #   
+  #   resources:
+  #     requests:
+  #       cpu: "500m"
+  #       memory: "1Gi"
+  #     limits:
+  #       cpu: "1000m"
+  #       memory: "2Gi"
+  
+  # Analysis queue workerss
+  analysis:
+    enabled: true
+    replicaCount: 1
+    concurrency: 4
+    logLevel: info
+    terminationGracePeriodSeconds: 120
+    
+    container:
+      name: celery-worker-analysis
+    
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 60
+      timeoutSeconds: 10
+      failureThreshold: 3
+    
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "1Gi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+  
+  # Minidump queue workers (resource-intensive tasks like minidump analysis)
+  minidump:
+    enabled: true
+    replicaCount: 1
+    concurrency: 4
+    logLevel: info
+    terminationGracePeriodSeconds: 300
+    
+    container:
+      name: celery-worker-minidump
+    
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 60
+      timeoutSeconds: 10
+      failureThreshold: 3
+    
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "2Gi"
+      limits:
+        cpu: "1000m"
+        memory: "4Gi"
+  
+  # github queue workers
+  github:
+    enabled: true
+    replicaCount: 1
+    concurrency: 4
+    logLevel: info
+    terminationGracePeriodSeconds: 120
+    
+    container:
+      name: celery-worker-github
+    
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 60
+      timeoutSeconds: 10
+      failureThreshold: 3
+    
+    resources:
+      requests:
+        cpu: "200m"
+        memory: "1Gi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+  
+  # rdkportal queue workers
+  rdkportal:
+    enabled: true
+    replicaCount: 1
+    concurrency: 4
+    logLevel: info
+    terminationGracePeriodSeconds: 120
+    
+    container:
+      name: celery-worker-rdkportal
+    
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 60
+      timeoutSeconds: 10
+      failureThreshold: 3
+    
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+
+  # Events queue workers
+  events:
+    enabled: true
+    replicaCount: 1
+    concurrency: 4
+    logLevel: info
+    terminationGracePeriodSeconds: 120
+    
+    container:
+      name: celery-worker-events
+    
+    livenessProbe:
+      initialDelaySeconds: 30
+      periodSeconds: 60
+      timeoutSeconds: 10
+      failureThreshold: 3
+    
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "1Gi"
+      limits:
+        cpu: "1000m"
+        memory: "2Gi"
+
+
+secrets:
+  enabled: true
+  data:
+    RDKJENKINS_RDKE_API_TOKEN: ""
+    RDKJENKINS_RDKV_API_TOKEN: ""
+    RDKJENKINS_RDKE_ROOTFS_API_TOKEN: ""
+    RDKJENKINS_USERNAME: ""
+    RDKJIRA_API_TOKEN: ""
+    RDKPORTAL_RDKE_API_TOKEN: ""
+    RDKPORTAL_RDKV_API_TOKEN: ""
+    RDKPORTAL_USERNAME: ""
+    CODEBIG_CLIENT_ID: ""
+    CODEBIG_CLIENT_SECRET: ""
+    CODEBIG_DEV_CLIENT_SECRET: ""
+    APP_AUTH_PASSWORD: ""
+    APP_JWT_SECRET_KEY: ""
+    FLOWCONTEXT_CLIENT_ID: ""
+    FLOWCONTEXT_CLIENT_SECRET: ""
+    REDIS_PASSWORD: ""
+    POSTGRES_PASSWORD: ""
+    RDKV_COVERITY_CLIENT_SECRET: ""
+    AZURE_EMBEDDINGS_API_KEY: ""
+    RDKE_REPOS_ACCESS_TOKEN: ""
+    AZURE_AD_CLIENT_ID: ""
+    AZURE_AD_CLIENT_SECRET: ""

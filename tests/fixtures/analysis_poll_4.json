@@ -1,0 +1,30 @@
+{
+  "task_id": "a-123",
+  "jira_id": "RDKTV-123",
+  "status": "succeeded",
+  "steps": [
+    { "name": "connect_jira", "state": "done" },
+    { "name": "fetch_ticket", "state": "done" },
+    { "name": "detect_crash", "state": "done" },
+    { "name": "check_minidump", "state": "done" },
+    { "name": "resolve_symbols", "state": "done" },
+    { "name": "generate_events", "state": "done" },
+    { "name": "check_fingerprint", "state": "done" },
+    { "name": "github_select_repo", "state": "done", "message": "Repo selected: org/projectx" },
+    { "name": "github_checkout_version", "state": "done", "message": "Checked out tag v1.2.3" },
+    { "name": "github_fetch_symbols", "state": "done", "message": "Downloaded matching symbols" },
+    { "name": "run_ai_assistant", "state": "done", "message": "Inputs packaged: events.json, resolved callstack, JIRA description/steps, instructions" },
+    { "name": "generate_report", "state": "done", "message": "Concise report generated" }
+  ],
+  "artifacts": [
+    { "id": "minidump_RDKTV-123.dmp", "type": "minidump", "download_url": "http://localhost:9998/analysis/a-123/artifacts/minidump_RDKTV-123.dmp" },
+    { "id": "events_RDKTV-123.json", "type": "events_json", "download_url": "http://localhost:9998/analysis/a-123/artifacts/events_RDKTV-123.json" },
+    { "id": "resolved_callstack.txt", "type": "resolved_callstack", "download_url": "http://localhost:9998/analysis/a-123/artifacts/resolved_callstack.txt" },
+    { "id": "ai_report.md", "type": "ai_report", "download_url": "http://localhost:9998/analysis/a-123/artifacts/ai_report.md" }
+  ],
+  "summary": {
+    "ticket": { "jira_id": "RDKTV-123", "title": "App crash on startup", "created_at": "2026-01-30T10:20:00Z", "project": "ProjectX" },
+    "report_summary": "Root cause: null dereference in Foo::Init when config missing (foo.cpp:123).",
+    "root_cause": "Null dereference in Foo::Init (foo.cpp:123)"
+  }
+}

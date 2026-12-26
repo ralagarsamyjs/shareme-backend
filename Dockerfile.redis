@@ -1,0 +1,30 @@
+FROM redis:7.2-alpine
+
+# UTC is the default in redis:alpine — no tzdata package needed.
+# If you ever switch to a non-UTC timezone, add: RUN apk add --no-cache tzdata
+ENV TZ=UTC
+
+EXPOSE 6379
+
+# Healthcheck: use shell form so redis-cli is resolved correctly under the redis user.
+# start-period=10s gives Redis time to finish AOF replay on restart before health is checked.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD redis-cli ping | grep -q PONG || exit 1
+
+USER redis
+
+# Redis configuration for a Celery broker + result-backend role:
+#   --appendonly yes          : AOF persistence — survives container restarts
+#   --save ""                 : disable RDB snapshots (AOF is sufficient; avoids duplicate disk I/O)
+#   --maxmemory 256mb         : hard cap — prevents OOM kills on shared hosts
+#   --maxmemory-policy allkeys-lru : evict least-recently-used keys when full;
+#                               keeps the broker operational rather than returning errors
+#   --loglevel notice         : concise logs (errors + important events only)
+#   --tcp-keepalive 60        : detect dead worker connections within 60 s
+CMD ["redis-server", \
+     "--appendonly", "yes", \
+     "--save", "", \
+     "--maxmemory", "256mb", \
+     "--maxmemory-policy", "allkeys-lru", \
+     "--loglevel", "notice", \
+     "--tcp-keepalive", "60"]

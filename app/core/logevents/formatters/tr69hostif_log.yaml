@@ -1,0 +1,11 @@
+# Plaso TR69HostIF related event formatters.
+---
+type: 'conditional'
+data_type: 'tr69hostif:log:entry'
+message:
+- 'Message: {message}'
+short_message:
+- '{level}'
+- '{message}'
+short_source: 'LOG'
+source: 'TR69HostIF Log'

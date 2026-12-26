@@ -1,0 +1,11 @@
+# Plaso Syslog related event formatters.
+---
+type: 'conditional'
+data_type: 'syslog:log:entry'
+message:
+- 'Message: {message}'
+short_message:
+- '{level}'
+- '{message}'
+short_source: 'LOG'
+source: 'Syslog Log'
