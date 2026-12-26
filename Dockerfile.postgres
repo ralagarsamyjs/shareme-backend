@@ -1,8 +1,8 @@
 FROM postgres:16-alpine
 
 ENV TZ=UTC
-ENV POSTGRES_DB=clearticket
-ENV POSTGRES_USER=clearticket
+ENV POSTGRES_DB=shareme
+ENV POSTGRES_USER=shareme
 
 EXPOSE 5432
 

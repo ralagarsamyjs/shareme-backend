@@ -1,4 +1,4 @@
-# clearTicket Backend Technical Reference
+# ShareMe Backend Technical Reference
 
 ## Purpose
 
@@ -113,45 +113,56 @@ The backend is organized into these layers:
 ## 2. Top-Level Module Map
 
 ### `app/main.py`
+
 - application bootstrap
 - logging configuration
 - router registration
 
 ### `app/config.py`
+
 - environment-backed settings object
 - directory initialization
 - source of truth for endpoints, credentials, and storage paths
 
 ### `app/api/routes/`
+
 - public HTTP API grouped by feature
 
 ### `app/models/`
+
 - request and response contracts
 - validation helpers for Jira IDs, MAC addresses, datetimes, and payload shapes
 
 ### `app/analyzers/`
+
 - orchestration and business logic
 - main place to implement feature behavior
 
 ### `app/core/aiassistant/`
+
 - LLM provider abstraction and prompt composition
 - Tools for log event, minidump, and GitHub source queries
 
 ### `app/datastore/`
+
 - small abstraction layer over JSON-backed persistence
 - includes user, logs events, and analysis task datastores
 
 ### `app/core/logevents/`
+
 - artifact extraction and Plaso-based timeline generation
 - Plaso is initialized lazily on first use
 
 ### external integration folders
+
 - each folder under `app/core/` exposes a downloader-style adapter for one upstream system
 
 ### `app/workers/`
+
 - Celery-based async execution for analysis, minidump symbol resolution, rootfs/rootfs-manifest downloads, and log-event generation
 
 ### `app/utils/`
+
 - shared low-level helpers
 - `incident_paths.py`: user-scoped incident path resolution via `resolve_identifier_path()`
 - `task_coordination.py`: Redis-backed download locks and task metadata TTL
@@ -159,6 +170,7 @@ The backend is organized into these layers:
 - `user_helpers.py`: `owner_identifier_from_user()` and `require_owner_identifier_from_user()`
 
 ### `app/api/route_helpers.py`
+
 - `safe_route` decorator: standardizes PermissionError → 403, HTTPException re-raise, upstream error propagation, and generic Exception → 500 across route handlers
 
 ---
@@ -202,14 +214,14 @@ File endpoint details:
 
 - Query parameter: none
 - Response shape:
-   - `incident_id`
-   - `files[]`, where each item contains:
-   - `file_type`
-   - `file_name`
-   - `mime_type`
-   - `size_bytes`
-   - `created_at`
-   - `last_modified_at`
+  - `incident_id`
+  - `files[]`, where each item contains:
+  - `file_type`
+  - `file_name`
+  - `mime_type`
+  - `size_bytes`
+  - `created_at`
+  - `last_modified_at`
 
 `GET /api/dashboard/incident/{incident_id}/download/{file_name}`
 
@@ -569,16 +581,20 @@ Active task statuses: `pending`, `running`.
 ### small analyzers
 
 #### `rdkportal_analyzer.py`
+
 - thin wrapper around RDK portal image metadata lookup
 - exposes `rdkportal_analyzer_get_image_metadata(rdktype, imagename)`
 
 #### `jenkin_analyzer.py`
+
 - thin wrapper around Jenkins rootfs and manifest download helpers
 
 #### `github_analyzer.py`
+
 - requests a manifest through Jenkins and moves it into the fingerprint folder
 
 #### `flowcontext_analyzer.py`
+
 - acquires a token and fetches Model Gateway models
 
 ---
@@ -1108,27 +1124,27 @@ If the backend will continue to grow, these changes would improve maintainabilit
 
 ## 15. Quick Reference by Package
 
-| Package | Role |
-| --- | --- |
-| `app/main.py` | FastAPI bootstrap and router registration |
-| `app/config.py` | Global settings and path initialization |
-| `app/api/routes/` | HTTP surface area |
-| `app/models/` | Pydantic contracts |
-| `app/analyzers/` | Feature orchestration and business logic |
-| `app/core/aiassistant/` | AI provider execution, prompt builders, and tools |
-| `app/datastore/users/` | Local user persistence |
-| `app/datastore/logs/` | Event JSON query helpers |
-| `app/datastore/analysis/` | AI analysis task persistence |
-| `app/core/logevents/` | Log extraction and event generation |
-| `app/core/rdkjiraportal/` | Jira integration |
-| `app/core/rdkanalyticsportal/` | Logs portal integration |
-| `app/core/rdkstackportal/` | Crash/minidump integration and symbol work |
-| `app/core/rdkjenkins/` | Rootfs/manifest download integration |
-| `app/core/rdkportal/` | Image metadata lookup |
-| `app/core/flowcontext/` | Model Gateway model discovery |
-| `app/core/github/` | Local manifest relocation helper |
-| `app/workers/` | Celery tasks |
-| `app/utils/` | Shared helpers such as CodeBig token management |
+| Package                        | Role                                              |
+| ------------------------------ | ------------------------------------------------- |
+| `app/main.py`                  | FastAPI bootstrap and router registration         |
+| `app/config.py`                | Global settings and path initialization           |
+| `app/api/routes/`              | HTTP surface area                                 |
+| `app/models/`                  | Pydantic contracts                                |
+| `app/analyzers/`               | Feature orchestration and business logic          |
+| `app/core/aiassistant/`        | AI provider execution, prompt builders, and tools |
+| `app/datastore/users/`         | Local user persistence                            |
+| `app/datastore/logs/`          | Event JSON query helpers                          |
+| `app/datastore/analysis/`      | AI analysis task persistence                      |
+| `app/core/logevents/`          | Log extraction and event generation               |
+| `app/core/rdkjiraportal/`      | Jira integration                                  |
+| `app/core/rdkanalyticsportal/` | Logs portal integration                           |
+| `app/core/rdkstackportal/`     | Crash/minidump integration and symbol work        |
+| `app/core/rdkjenkins/`         | Rootfs/manifest download integration              |
+| `app/core/rdkportal/`          | Image metadata lookup                             |
+| `app/core/flowcontext/`        | Model Gateway model discovery                     |
+| `app/core/github/`             | Local manifest relocation helper                  |
+| `app/workers/`                 | Celery tasks                                      |
+| `app/utils/`                   | Shared helpers such as CodeBig token management   |
 
 ---
 

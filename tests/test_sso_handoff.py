@@ -43,7 +43,7 @@ class SSOHandoffTests(unittest.TestCase):
 
     def test_consume_rejects_malformed_handoff(self) -> None:
         redis = FakeRedis()
-        redis.values["clearticket:sso:invalid"] = json.dumps(
+        redis.values["shareme:sso:invalid"] = json.dumps(
             {"identifier": "alice@example.com"}
         )
         with patch("app.utils.sso.get_redis_client", return_value=redis):

@@ -1,12 +1,12 @@
-# clearTicket Architecture
+# ShareMe Architecture
 
-This document describes the runtime architecture, component responsibilities, and data flows for the clearTicket backend.
+This document describes the runtime architecture, component responsibilities, and data flows for the ShareMe backend.
 
 ---
 
 ## 1. System Overview
 
-clearTicket is an orchestration service that automates RDK incident investigation. It pulls artifacts from multiple upstream RDK portals, feeds them through a Plaso-based log-event pipeline, runs AI-assisted analysis, and publishes structured findings back to Jira.
+ShareMe is an orchestration service that automates RDK incident investigation. It pulls artifacts from multiple upstream RDK portals, feeds them through a Plaso-based log-event pipeline, runs AI-assisted analysis, and publishes structured findings back to Jira.
 
 ```
 +---------------------+  +-------------------+  +-----------------------------+  +------------------+  +-------------------+
@@ -19,7 +19,7 @@ clearTicket is an orchestration service that automates RDK incident investigatio
            +---------------------------------------------------------------------------------------------------------------------------+
                                                                |
                                               +----------------+----------------+
-                                              |       clearticket-backend        |
+                                              |       shareme-backend        |
                                               |  (FastAPI / uvicorn)             |
                                               |                                  |
                                               |  Layers:                         |
@@ -32,7 +32,7 @@ clearTicket is an orchestration service that automates RDK incident investigatio
                           +--------------------------+                  +------------------------+
                           |                                                                      |
                +----------+-----------+                                            +------------+----------+
-               |   clearticket-redis   |                                            |      AI Provider      |
+               |   shareme-redis   |                                            |      AI Provider      |
                |  (Celery broker +     |                                            | (OpenAI-compatible    |
                |   result backend)     |                                            |  Model Gateway /      |
                +----------+-----------+                                            |  CodeBig token flow)  |
@@ -50,7 +50,7 @@ clearTicket is an orchestration service that automates RDK incident investigatio
 
 ## 2. Runtime Components
 
-### 2.1 clearticket-backend (FastAPI / uvicorn)
+### 2.1 shareme-backend (FastAPI / uvicorn)
 
 Entry point: `app/main.py`
 
@@ -59,20 +59,20 @@ Entry point: `app/main.py`
 - Registers global exception handlers for validation errors, upstream timeouts, and connection failures.
 - Initializes all configured directories via `get_settings()` on startup.
 
-### 2.2 clearticket-redis
+### 2.2 shareme-redis
 
 - Redis instance used as the Celery broker and result backend.
 - Also used by `app/utils/task_coordination.py` for distributed download locks and task metadata TTL.
 
 ### 2.3 Celery Workers
 
-| Service | Queue | Worker module | Responsibility |
-|---|---|---|---|
+| Service           | Queue      | Worker module                 | Responsibility                              |
+| ----------------- | ---------- | ----------------------------- | ------------------------------------------- |
 | `celery-analysis` | `analysis` | `app.workers.analysis_worker` | AI-assisted incident and log analysis tasks |
-| `celery-minidump` | `minidump` | `app.workers.minidump_worker` | Minidump symbol resolution |
-| `celery-rootfs` | `rootfs` | `app.workers.rootfs_worker` | Rootfs and rootfs-manifest downloads |
-| `celery-jenkins` | `jenkins` | `app.workers.jenkins_worker` | Jenkins artifact downloads |
-| `celery-events` | `events` | `app.workers.events_worker` | Plaso log-event generation |
+| `celery-minidump` | `minidump` | `app.workers.minidump_worker` | Minidump symbol resolution                  |
+| `celery-rootfs`   | `rootfs`   | `app.workers.rootfs_worker`   | Rootfs and rootfs-manifest downloads        |
+| `celery-jenkins`  | `jenkins`  | `app.workers.jenkins_worker`  | Jenkins artifact downloads                  |
+| `celery-events`   | `events`   | `app.workers.events_worker`   | Plaso log-event generation                  |
 
 Workers write logs to `/data/workerlogs/`. All workers share the same Redis broker and load credentials from `.env-backend` and `.env-backend.secret`.
 
@@ -113,20 +113,20 @@ HTTP Request
 
 ## 4. API Route Reference (summary)
 
-| Router | Mount | Purpose |
-|---|---|---|
-| `dashboard.py` | `/api/dashboard` | List/delete incidents, get incident file metadata, download incident files |
-| `user.py` | `/api/user` | Login, token issuance, user settings |
-| `health.py` | `/api/health` | Service health summary, host resource metrics |
-| `jira.py` | `/api/jira` | Fetch Jira ticket details, write analysis comments |
-| `logs.py` | `/api/logs` | Upload logs, fetch by MAC, AI log analysis, publish to Jira |
-| `minidump.py` | `/api/minidump` | Query crashes, symbol resolution, AI crash analysis, publish to Jira |
-| `jenkins.py` | `/api/jenkins` | Worker-backed rootfs and rootfs-manifest task flows |
-| `rdkportal.py` | `/api/rdkportal` | Image metadata from RDK portal |
-| `aiassistant.py` | `/api/aiassistant` | Start/poll/cancel/delete AI analysis tasks |
-| `incident.py` | `/api/incident` | Full end-to-end incident analysis pipeline |
-| `github.py` | `/api/github` | Rootfs manifest download via Jenkins |
-| `flowcontext.py` | `/api/flowcontext` | Model Gateway model discovery |
+| Router           | Mount              | Purpose                                                                    |
+| ---------------- | ------------------ | -------------------------------------------------------------------------- |
+| `dashboard.py`   | `/api/dashboard`   | List/delete incidents, get incident file metadata, download incident files |
+| `user.py`        | `/api/user`        | Login, token issuance, user settings                                       |
+| `health.py`      | `/api/health`      | Service health summary, host resource metrics                              |
+| `jira.py`        | `/api/jira`        | Fetch Jira ticket details, write analysis comments                         |
+| `logs.py`        | `/api/logs`        | Upload logs, fetch by MAC, AI log analysis, publish to Jira                |
+| `minidump.py`    | `/api/minidump`    | Query crashes, symbol resolution, AI crash analysis, publish to Jira       |
+| `jenkins.py`     | `/api/jenkins`     | Worker-backed rootfs and rootfs-manifest task flows                        |
+| `rdkportal.py`   | `/api/rdkportal`   | Image metadata from RDK portal                                             |
+| `aiassistant.py` | `/api/aiassistant` | Start/poll/cancel/delete AI analysis tasks                                 |
+| `incident.py`    | `/api/incident`    | Full end-to-end incident analysis pipeline                                 |
+| `github.py`      | `/api/github`      | Rootfs manifest download via Jenkins                                       |
+| `flowcontext.py` | `/api/flowcontext` | Model Gateway model discovery                                              |
 
 ---
 
@@ -219,16 +219,16 @@ To reset incident data during development, delete the configured base directorie
 
 ## 8. External Integrations
 
-| System | Purpose | Adapter location |
-|---|---|---|
-| RDKJira Portal | Ticket metadata, attachment download, comment publish | `app/core/rdkjiraportal/` |
-| RDKAnalytics Portal | Log bundle metadata and download by MAC | `app/core/rdkanalyticsportal/` |
-| RDKStack Portal | Crash fingerprints, dump downloads, symbol resolution | `app/core/rdkstackportal/` |
-| RDKJenkins | Rootfs image and manifest downloads, CI job metadata | `app/core/rdkjenkins/` |
-| RDKPortal | Device image metadata | `app/core/rdkportal/` |
-| Plaso (logevents) | Log artifact extraction and timeline event generation | `app/core/logevents/` |
-| FlowContext / Model Gateway | LLM model discovery and AI inference endpoint | `app/core/flowcontext/`, `app/core/aiassistant/` |
-| GitHub | Rootfs manifest retrieval (via Jenkins) | `app/core/github/` |
+| System                      | Purpose                                               | Adapter location                                 |
+| --------------------------- | ----------------------------------------------------- | ------------------------------------------------ |
+| RDKJira Portal              | Ticket metadata, attachment download, comment publish | `app/core/rdkjiraportal/`                        |
+| RDKAnalytics Portal         | Log bundle metadata and download by MAC               | `app/core/rdkanalyticsportal/`                   |
+| RDKStack Portal             | Crash fingerprints, dump downloads, symbol resolution | `app/core/rdkstackportal/`                       |
+| RDKJenkins                  | Rootfs image and manifest downloads, CI job metadata  | `app/core/rdkjenkins/`                           |
+| RDKPortal                   | Device image metadata                                 | `app/core/rdkportal/`                            |
+| Plaso (logevents)           | Log artifact extraction and timeline event generation | `app/core/logevents/`                            |
+| FlowContext / Model Gateway | LLM model discovery and AI inference endpoint         | `app/core/flowcontext/`, `app/core/aiassistant/` |
+| GitHub                      | Rootfs manifest retrieval (via Jenkins)               | `app/core/github/`                               |
 
 ---
 

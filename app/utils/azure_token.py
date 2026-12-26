@@ -1,4 +1,4 @@
-"""Validation of Azure AD access tokens forwarded to ClearTicket by FLOW:Intel Studio (OAuth OBO flow)."""
+"""Validation of Azure AD access tokens forwarded to ShareMe by FLOW:Intel Studio (OAuth OBO flow)."""
 import logging
 from typing import Any, Dict, Optional
 

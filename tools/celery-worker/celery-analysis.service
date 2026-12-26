@@ -4,11 +4,11 @@ Description=Celery Analysis Tasks Worker
 After=network.target redis-server.service
 
 [Service]
-Environment="PLASO_ADDITIONAL_MODULES_PATH=/home/parallels/workspace/projects/opensource/evvo/rdke/multiuser/clearTicket/app/core/logevents/plaso/parsers"
+Environment="PLASO_ADDITIONAL_MODULES_PATH=${PROJECT_DIR}/app/core/logevents/plaso/parsers"
 Type=simple
 User=${SERVICE_USER}
 Group=${SERVICE_USER}
-# Project root — substituted by setup.sh at install time
+# Project root — substituted by run_worker.sh at install time
 WorkingDirectory=${PROJECT_DIR}
 
 # Load application environment variables when present

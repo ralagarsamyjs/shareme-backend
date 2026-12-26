@@ -7,6 +7,14 @@ set -e
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VENV_DIR="$SCRIPT_DIR/.venv"
 
+if ! command -v uv >/dev/null 2>&1; then
+  echo "Error: uv is required. Install uv before starting the workers." >&2
+  exit 1
+fi
+
+echo "Synchronizing the uv environment"
+uv sync --locked --no-dev --project "$SCRIPT_DIR"
+
 # --- Celery worker setup ---
 # install redis server if not already installed (assumes Debian/Ubuntu)
 if ! command -v redis-server >/dev/null 2>&1; then
@@ -36,20 +44,8 @@ echo "Redis server is running and reachable."
 
 # install celery worker systemd services
 # Uses envsubst to substitute PROJECT_DIR, VENV_DIR, SERVICE_USER into the templates at install time
-CELERY_MINIDUMP_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-minidump.service"
 CELERY_ANALYSIS_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-analysis.service"
-CELERY_ROOTFS_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-rootfs.service"
-CELERY_JENKINS_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-jenkins.service"
-CELERY_EVENTS_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-events.service"
-CELERY_GITHUB_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-github.service"
-CELERY_RDKPORTAL_TEMPLATE="$SCRIPT_DIR/tools/celery-worker/celery-rdkportal.service"
-CELERY_MINIDUMP_SERVICE="celery-minidump.service"
 CELERY_ANALYSIS_SERVICE="celery-analysis.service"
-CELERY_ROOTFS_SERVICE="celery-rootfs.service"
-CELERY_JENKINS_SERVICE="celery-jenkins.service"
-CELERY_EVENTS_SERVICE="celery-events.service"
-CELERY_GITHUB_SERVICE="celery-github.service"
-CELERY_RDKPORTAL_SERVICE="celery-rdkportal.service"
 CELERY_LOGS_DIR="/data/workerlogs"
 
 # Export substitution variables once (shared by both services)
@@ -67,7 +63,7 @@ install_celery_service() {
   local service_name="$2"
 
   if [ -z "$template" ] || [ -z "$service_name" ]; then
-    echo "Error: Celery service template path or service name is empty. Check setup.sh variable definitions." >&2
+    echo "Error: Celery service template path or service name is empty. Check the run_worker.sh configuration." >&2
     return 1
   fi
 
@@ -90,10 +86,4 @@ install_celery_service() {
   echo "$service_name installed and started."
 }
 
-install_celery_service "$CELERY_MINIDUMP_TEMPLATE"   "$CELERY_MINIDUMP_SERVICE"
 install_celery_service "$CELERY_ANALYSIS_TEMPLATE" "$CELERY_ANALYSIS_SERVICE"
-install_celery_service "$CELERY_ROOTFS_TEMPLATE" "$CELERY_ROOTFS_SERVICE"
-install_celery_service "$CELERY_JENKINS_TEMPLATE" "$CELERY_JENKINS_SERVICE"
-install_celery_service "$CELERY_EVENTS_TEMPLATE" "$CELERY_EVENTS_SERVICE"
-install_celery_service "$CELERY_GITHUB_TEMPLATE" "$CELERY_GITHUB_SERVICE"
-install_celery_service "$CELERY_RDKPORTAL_TEMPLATE" "$CELERY_RDKPORTAL_SERVICE"

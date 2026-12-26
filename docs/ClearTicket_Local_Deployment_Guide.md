@@ -1,6 +1,6 @@
-# ClearTicket Local Deployment Guide (Ubuntu 24.04)
+# ShareMe Local Deployment Guide (Ubuntu 24.04)
 
-This guide describes how to build, configure, and run the **ClearTicket** backend stack locally using **Docker** and **Docker Compose** on **Ubuntu 24.04 LTS**. It is intended for development, testing, and internal demos.
+This guide describes how to build, configure, and run the **ShareMe** backend stack locally using **Docker** and **Docker Compose** on **Ubuntu 24.04 LTS**. It is intended for development, testing, and internal demos.
 
 ---
 
@@ -21,12 +21,12 @@ Ensure the following are available before you begin:
 
 ## 📥 1. Source Preparation
 
-Clone or open the ClearTicket repository locally. This compose setup builds images from the local source tree, so no registry login or image pull is required.
+Clone or open the ShareMe repository locally. This compose setup builds images from the local source tree, so no registry login or image pull is required.
 
 ```bash
 # Example
-git clone <your-clearticket-repo-url>
-cd clearTicket
+git clone <your-shareme-repo-url>
+cd shareme-backend
 ```
 
 ---
@@ -39,25 +39,25 @@ Create a file named `compose.yaml` in your working directory and add the followi
 
 ```yaml
 services:
-  clearticket-redis:
+  shareme-redis:
     build:
       context: .
       dockerfile: Dockerfile.redis
-    container_name: clearticket-redis
+    container_name: shareme-redis
     ports:
-      - "6379:6379"
+      - '6379:6379'
 
-  clearticket-backend:
+  shareme-backend:
     build:
       context: .
       dockerfile: Dockerfile.app
-    container_name: clearticket-backend
+    container_name: shareme-backend
     ports:
-      - "8000:8000"   # Host:Container
+      - '8000:8000' # Host:Container
     env_file:
       - .env-backend
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 
   celery-worker-analysis:
     build:
@@ -69,11 +69,11 @@ services:
     environment:
       CELERY_APP: app.workers.analysis_worker.celery_app
       CELERY_QUEUES: analysis
-      CELERY_CONCURRENCY: "4"
-      CELERY_BROKER_URL: redis://clearticket-redis:6379/0
-      CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+      CELERY_CONCURRENCY: '4'
+      CELERY_BROKER_URL: redis://shareme-redis:6379/0
+      CELERY_BACKEND_URL: redis://shareme-redis:6379/0
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 
   celery-worker-heavy:
     build:
@@ -85,11 +85,11 @@ services:
     environment:
       CELERY_APP: app.workers.minidump_worker.celery_app
       CELERY_QUEUES: heavy
-      CELERY_CONCURRENCY: "1"
-      CELERY_BROKER_URL: redis://clearticket-redis:6379/0
-      CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+      CELERY_CONCURRENCY: '1'
+      CELERY_BROKER_URL: redis://shareme-redis:6379/0
+      CELERY_BACKEND_URL: redis://shareme-redis:6379/0
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 
   celery-worker-rootfs:
     build:
@@ -101,11 +101,11 @@ services:
     environment:
       CELERY_APP: app.workers.rootfs_worker.celery_app
       CELERY_QUEUES: rootfs
-      CELERY_CONCURRENCY: "2"
-      CELERY_BROKER_URL: redis://clearticket-redis:6379/0
-      CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+      CELERY_CONCURRENCY: '2'
+      CELERY_BROKER_URL: redis://shareme-redis:6379/0
+      CELERY_BACKEND_URL: redis://shareme-redis:6379/0
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 
   celery-worker-jenkins:
     build:
@@ -117,11 +117,11 @@ services:
     environment:
       CELERY_APP: app.workers.jenkins_worker.celery_app
       CELERY_QUEUES: jenkins
-      CELERY_CONCURRENCY: "2"
-      CELERY_BROKER_URL: redis://clearticket-redis:6379/0
-      CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+      CELERY_CONCURRENCY: '2'
+      CELERY_BROKER_URL: redis://shareme-redis:6379/0
+      CELERY_BACKEND_URL: redis://shareme-redis:6379/0
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 
   celery-worker-events:
     build:
@@ -133,11 +133,11 @@ services:
     environment:
       CELERY_APP: app.workers.events_worker.celery_app
       CELERY_QUEUES: events
-      CELERY_CONCURRENCY: "2"
-      CELERY_BROKER_URL: redis://clearticket-redis:6379/0
-      CELERY_BACKEND_URL: redis://clearticket-redis:6379/0
+      CELERY_CONCURRENCY: '2'
+      CELERY_BROKER_URL: redis://shareme-redis:6379/0
+      CELERY_BACKEND_URL: redis://shareme-redis:6379/0
     depends_on:
-      - clearticket-redis
+      - shareme-redis
 ```
 
 ### 2.2 Start the Application Stack
@@ -173,7 +173,7 @@ sudo docker compose up --build -d
 
 ### Native backend worker setup
 
-For non-Docker local development, run `./setup.sh` to prepare the virtual environment and dependencies, then run `./run_worker.sh` to provision and start the following systemd-managed Celery workers in addition to Redis:
+For non-Docker local development, run `./run_worker.sh`. It synchronizes the uv environment and provisions and starts the following systemd-managed Celery workers in addition to Redis:
 
 - `celery-analysis.service`
 - `celery-heavy.service`
@@ -218,7 +218,7 @@ sudo journalctl -u celery-heavy.service -n 50 --no-pager
 
 ```bash
 # Monitor Backend logs
-sudo docker logs -f clearticket-backend
+sudo docker logs -f shareme-backend
 
 # Monitor worker logs
 sudo docker logs -f celery-worker-analysis
@@ -228,7 +228,7 @@ sudo docker logs -f celery-worker-jenkins
 sudo docker logs -f celery-worker-events
 
 # Enter Backend container shell
-sudo docker exec -it clearticket-backend /bin/bash
+sudo docker exec -it shareme-backend /bin/bash
 
 # Check running containers
 sudo docker ps
@@ -250,11 +250,11 @@ sudo docker compose down
 
 ## ❗ Common Issues
 
-| Issue | Resolution |
-|------|------------|
-| `docker compose build` fails | Verify the repo contains `Dockerfile.app`, `Dockerfile.worker`, `Dockerfile.redis`, and required local files |
-| Workers are up but tasks do not progress | Verify Redis is healthy and the worker containers are running |
-| Port already in use | Change host port mapping in `compose.yaml` |
+| Issue                                    | Resolution                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `docker compose build` fails             | Verify the repo contains `Dockerfile.app`, `Dockerfile.worker`, `Dockerfile.redis`, and required local files |
+| Workers are up but tasks do not progress | Verify Redis is healthy and the worker containers are running                                                |
+| Port already in use                      | Change host port mapping in `compose.yaml`                                                                   |
 
 ---
 

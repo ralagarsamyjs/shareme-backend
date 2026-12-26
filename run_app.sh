@@ -1,11 +1,12 @@
 #!/usr/bin/bash
-# Sync the uv environment, activate it, and start the API.
 
-. ./setup.sh
-
-# Load environment variables from .env if it exists
+# Load environment variables from .env-backend if it exists
 [ -f .env-backend ] && export $(grep -v '^#' .env-backend | xargs)
 
-echo "Now run the uvicorn app"
+echo "Starting the uvicorn app"
 
-uv run uvicorn app.main:app --host "$app_backend_host_ip" --port "$app_backend_host_port" --reload
+if [ -f "/.dockerenv" ]; then
+  uv run --no-sync uvicorn app.main:app --host "$app_backend_host_ip" --port "$app_backend_host_port"
+else
+  uv run --locked uvicorn app.main:app --host "$app_backend_host_ip" --port "$app_backend_host_port" --reload
+fi

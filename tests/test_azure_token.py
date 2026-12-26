@@ -35,10 +35,10 @@ class AzureTokenValidationTests(unittest.TestCase):
     @patch("app.utils.azure_token.jwt.get_unverified_header", return_value={"kid": "signing-key"})
     @patch(
         "app.utils.azure_token.jwt.decode",
-        return_value={"aud": "api://clearticket", "tid": "tenant-id"},
+        return_value={"aud": "api://shareme", "tid": "tenant-id"},
     )
     @patch("app.utils.azure_token.get_settings")
-    def test_accepts_configured_clear_ticket_audience_without_scope_checks(
+    def test_accepts_configured_shareme_audience_without_scope_checks(
         self,
         get_settings,
         _decode,
@@ -50,10 +50,10 @@ class AzureTokenValidationTests(unittest.TestCase):
 
         claims = validate_azure_token(
             "signed-token",
-            audience="api://clearticket",
+            audience="api://shareme",
         )
 
-        self.assertEqual(claims["aud"], "api://clearticket")
+        self.assertEqual(claims["aud"], "api://shareme")
 
     @patch(
         "app.utils.azure_token._find_key",
@@ -79,12 +79,12 @@ class AzureTokenValidationTests(unittest.TestCase):
         with self.assertRaises(AzureTokenError):
             validate_azure_token(
                 "signed-token",
-                audience="api://clearticket",
+                audience="api://shareme",
             )
 
     @patch("app.analyzers.user_analyzer.validate_azure_token")
     @patch("app.analyzers.user_analyzer.get_settings")
-    def test_user_analyzer_accepts_validated_clear_ticket_access_token(
+    def test_user_analyzer_accepts_validated_shareme_access_token(
         self,
         get_settings,
         validate_token,
@@ -93,7 +93,7 @@ class AzureTokenValidationTests(unittest.TestCase):
         analyzer.is_token_blacklisted = lambda _token: False
         analyzer.get_user = lambda _identifier: {"identifier": "alice@example.com"}
         get_settings.return_value = SimpleNamespace(
-            azure_ad_client_id="api://clearticket",
+            azure_ad_client_id="api://shareme",
         )
         validate_token.return_value = {"preferred_username": "alice@example.com"}
 
@@ -103,9 +103,5 @@ class AzureTokenValidationTests(unittest.TestCase):
         )
         validate_token.assert_called_once_with(
             "azure-access-token",
-            audience="api://clearticket",
+            audience="api://shareme",
         )
-
-
-if __name__ == "__main__":
-    unittest.main()

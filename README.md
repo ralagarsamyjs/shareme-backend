@@ -1,4 +1,4 @@
-# ClearTicket
+# ShareMe
 
 ## Local Docker setup
 
@@ -30,8 +30,8 @@ These are read by backend and Celery worker containers through compose env_file 
 
 This repository uses [compose.yaml](compose.yaml) to run:
 
-- `clearticket-backend`
-- `clearticket-redis`
+- `shareme-backend`
+- `shareme-redis`
 - `celery-worker-analysis`
 - `celery-worker-heavy`
 - `celery-worker-rootfs`
@@ -54,7 +54,7 @@ Health: GET /healthz
 Useful commands:
 
 ```bash
-docker logs -f clearticket-backend
+docker logs -f shareme-backend
 docker logs -f celery-worker-analysis
 docker logs -f celery-worker-heavy
 docker compose down
@@ -136,7 +136,7 @@ Rootfs extraction uses `TemporaryDirectory`, so this workspace is removed automa
 
 ### Start the API
 
-`run_app.sh` calls `setup.sh`, synchronizes the uv environment, loads `.env-backend`, and starts the uvicorn server:
+`run_app.sh` synchronizes uv dependencies locally, loads `.env-backend`, and starts the uvicorn server:
 
 ```bash
 ./run_app.sh

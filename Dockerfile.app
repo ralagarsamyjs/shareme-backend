@@ -16,7 +16,7 @@ COPY pyproject.toml uv.lock ./
 ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
-RUN uv sync --locked --no-dev && touch /app/.venv/.requirements-installed
+RUN uv sync --locked --no-dev
 
 COPY app ./app
 COPY tools ./tools
@@ -34,15 +34,12 @@ RUN case "$TARGETARCH" in \
     mkdir -p "/app/tools/breakpad-native/${ARCH_DIR}/bin" && \
     cp /usr/bin/addr2line "/app/tools/breakpad-native/${ARCH_DIR}/bin/addr2line" && \
     chmod +x "/app/tools/breakpad-native/${ARCH_DIR}/bin/addr2line"
-COPY run_app.sh setup.sh ./
+COPY run_app.sh ./
 COPY version.txt ./
-RUN chmod +x run_app.sh setup.sh
+RUN chmod +x run_app.sh
 
 ENV VIRTUAL_ENV=/app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
-ENV SKIP_REQUIREMENTS_INSTALL=1
-ENV SKIP_SYSTEM_PROVISIONING=1
-
 
 EXPOSE 8000
 CMD ["bash", "./run_app.sh"]
